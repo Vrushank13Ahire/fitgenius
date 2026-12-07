@@ -1,0 +1,163 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fitness Onboarding – FitGenius</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("fitgenius_theme");
+          if (saved !== "dark" && saved !== "light") {
+            saved = "dark";
+          }
+          document.documentElement.setAttribute("data-theme", saved);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{% static 'coach/css/styles.css' %}" />
+    <script src="{% static 'coach/js/theme.js' %}" defer></script>
+  </head>
+  <body>
+    <div class="auth-shell">
+      <header class="auth-topbar">
+        <div class="brand-link" style="padding:0;border:none;margin:0;">
+          <span class="brand-mark" aria-hidden="true">FG</span>
+          <span class="brand-name">FitGenius</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle Light and Dark Mode">
+            <svg data-icon-moon width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <svg data-icon-sun width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+            <span data-theme-label>Dark Mode</span>
+          </button>
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary btn-sm">Sign Out</button>
+          </form>
+        </div>
+      </header>
+
+      <main class="auth-container" style="align-items:flex-start;">
+        <div class="onboarding-card">
+          <h1 class="section-title">Complete your fitness onboarding</h1>
+          <p class="section-subtitle" style="margin-bottom:22px;">
+            FitGenius uses these metrics to compute your daily calorie &amp; macro targets and personalize AI workout and meal plans.
+          </p>
+
+          {% if errors %}
+            <div class="alert alert-error">
+              {% for err in errors %}
+                <div>{{ err }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          <form method="post" action="{% url 'onboarding' %}">
+            {% csrf_token %}
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="id_age" class="form-label">Age (years)</label>
+                <input id="id_age" name="age" type="number" min="13" max="110" class="form-control" value="{{ profile.age|default:'25' }}" required />
+              </div>
+
+              <div class="form-group">
+                <label for="id_gender" class="form-label">Gender (optional)</label>
+                <select id="id_gender" name="gender" class="form-control">
+                  {% for val, label in gender_choices %}
+                    <option value="{{ val }}" {% if profile and profile.gender == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="id_height_cm" class="form-label">Height (cm)</label>
+                <input id="id_height_cm" name="height_cm" type="number" step="0.1" min="90" max="260" class="form-control" value="{{ profile.height_cm|default:'175' }}" required />
+              </div>
+
+              <div class="form-group">
+                <label for="id_weight_kg" class="form-label">Current Weight (kg)</label>
+                <input id="id_weight_kg" name="weight_kg" type="number" step="0.1" min="25" max="350" class="form-control" value="{{ profile.weight_kg|default:'72' }}" required />
+              </div>
+
+              <div class="form-group">
+                <label for="id_target_weight_kg" class="form-label">Target Weight (kg, optional)</label>
+                <input id="id_target_weight_kg" name="target_weight_kg" type="number" step="0.1" min="25" max="350" class="form-control" value="{{ profile.target_weight_kg|default:'' }}" placeholder="e.g. 68" />
+              </div>
+
+              <div class="form-group">
+                <label for="id_fitness_goal" class="form-label">Primary Fitness Goal</label>
+                <select id="id_fitness_goal" name="fitness_goal" class="form-control" required>
+                  {% for val, label in goal_choices %}
+                    <option value="{{ val }}" {% if profile and profile.fitness_goal == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="id_experience_level" class="form-label">Experience Level</label>
+                <select id="id_experience_level" name="experience_level" class="form-control" required>
+                  {% for val, label in experience_choices %}
+                    <option value="{{ val }}" {% if profile and profile.experience_level == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="id_activity_level" class="form-label">Current Activity Level</label>
+                <select id="id_activity_level" name="activity_level" class="form-control" required>
+                  {% for val, label in activity_choices %}
+                    <option value="{{ val }}" {% if profile and profile.activity_level == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="form-group full-width">
+                <span class="form-label">Available Equipment</span>
+                <div class="checkbox-grid">
+                  {% for val, label in equipment_options %}
+                    <label class="checkbox-item">
+                      <input type="checkbox" name="available_equipment" value="{{ val }}" {% if profile and val in profile.available_equipment %}checked{% elif not profile and val == 'bodyweight' %}checked{% endif %} />
+                      <span>{{ label }}</span>
+                    </label>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="id_dietary_preferences" class="form-label">Dietary Preference</label>
+                <select id="id_dietary_preferences" name="dietary_preferences" class="form-control" required>
+                  {% for val, label in diet_choices %}
+                    <option value="{{ val }}" {% if profile and profile.dietary_preferences == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="id_allergies" class="form-label">Food Allergies / Intolerances (optional)</label>
+                <input id="id_allergies" name="allergies" type="text" class="form-control" value="{{ profile.allergies|default:'' }}" placeholder="e.g. peanuts, lactose, shellfish" />
+              </div>
+
+              <div class="form-group full-width">
+                <label for="id_physical_limitations" class="form-label">Physical Limitations or Injuries (optional)</label>
+                <textarea id="id_physical_limitations" name="physical_limitations" class="form-control" placeholder="e.g. lower back sensitivity, knee discomfort on deep squats">{{ profile.physical_limitations|default:'' }}</textarea>
+              </div>
+            </div>
+
+            <div class="safety-notice">
+              Safety Note: FitGenius provides general fitness and nutrition coaching for educational purposes only and does not provide medical advice. Consult a qualified healthcare professional before beginning a new exercise or dietary regimen.
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;margin-top:20px;">
+              <button type="submit" class="btn btn-primary">Save Profile &amp; Open Dashboard</button>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

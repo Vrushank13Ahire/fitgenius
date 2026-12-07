@@ -1,0 +1,230 @@
+{% extends "coach/base.html" %}
+{% block title %}Progress & Analytics – FitGenius{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <div>
+    <h2 class="section-title">Weight &amp; Progress Analytics</h2>
+    <p class="section-subtitle">Track body weight trends, training consistency, and generate saved progress reports.</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div class="segmented-group" role="group" aria-label="Timeframe">
+      <button type="button" class="segmented-btn js-range-btn" data-days="7">7 Days</button>
+      <button type="button" class="segmented-btn js-range-btn is-active" data-days="14">14 Days</button>
+      <button type="button" class="segmented-btn js-range-btn" data-days="30">30 Days</button>
+    </div>
+    <button id="create-report-btn" type="button" class="btn btn-primary btn-sm">Generate Progress Report</button>
+  </div>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Latest Weight</div>
+    <div class="kpi-value mono-num">{{ analytics.period_summary.latest_weight_kg|default:profile.weight_kg }} kg</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Weight Change</div>
+    <div class="kpi-value mono-num">{% if analytics.period_summary.weight_change_kg > 0 %}+{% endif %}{{ analytics.period_summary.weight_change_kg }} kg</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Workout Time</div>
+    <div class="kpi-value mono-num" id="kpi-total-minutes">{{ analytics.period_summary.total_minutes }} min</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Avg Logged Intake</div>
+    <div class="kpi-value mono-num" id="kpi-avg-calories">{{ analytics.period_summary.avg_calories_consumed }} kcal</div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Weight Trend</h3>
+    </div>
+    <div class="chart-container">
+      <canvas id="progressWeightChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Calorie Balance</h3>
+    </div>
+    <div class="chart-container">
+      <canvas id="progressCalorieChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="grid-sidebar-split">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Record Weight Check-In</h3>
+    </div>
+    <form id="weight-form">
+      <div class="form-group">
+        <label for="wr-weight" class="form-label">Weight (kg)</label>
+        <input id="wr-weight" name="weight_kg" type="number" step="0.1" min="25" max="350" value="{{ profile.weight_kg }}" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label for="wr-bf" class="form-label">Body Fat % (optional)</label>
+        <input id="wr-bf" name="body_fat_pct" type="number" step="0.1" min="2" max="75" class="form-control" placeholder="e.g. 18.5" />
+      </div>
+      <div class="form-group">
+        <label for="wr-notes" class="form-label">Notes (optional)</label>
+        <input id="wr-notes" name="notes" type="text" class="form-control" placeholder="Morning fasted weigh-in" />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Save Weight Record</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Weight History</h3>
+      </div>
+      {% if weight_records %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th class="text-right">Weight</th>
+                <th class="text-right">Body Fat</th>
+                <th>Notes</th>
+                <th class="text-right">Remove</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rec in weight_records %}
+                <tr>
+                  <td class="mono-num">{{ rec.recorded_date|date:"M d, Y" }}</td>
+                  <td class="text-right mono-num">{{ rec.weight_kg }} kg</td>
+                  <td class="text-right mono-num">{% if rec.body_fat_pct %}{{ rec.body_fat_pct }}%{% else %}—{% endif %}</td>
+                  <td>{{ rec.notes|default:"—" }}</td>
+                  <td class="text-right">
+                    <button type="button" class="btn btn-danger-ghost js-delete-weight" data-id="{{ rec.id }}">Delete</button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <h4>No weight check-ins yet</h4>
+          <p>Record your weight on the left to start tracking trends over time.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Saved Progress Reports</h3>
+      </div>
+      {% if reports %}
+        {% for rep in reports %}
+          <div class="list-row" style="align-items:flex-start;">
+            <div>
+              <div style="font-weight:700;">{{ rep.title }}</div>
+              <div class="meta-line mono-num" style="margin:4px 0;">
+                {{ rep.workouts_completed }} exercises · {{ rep.total_workout_minutes }} min · {{ rep.total_calories_burned }} kcal burned · Weight Δ {{ rep.weight_change_kg }} kg
+              </div>
+              <p style="margin:6px 0 0;color:var(--text-secondary);font-size:0.9rem;">{{ rep.summary }}</p>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <h4>No progress reports saved yet</h4>
+          <p>Click "Generate Progress Report" above or ask your AI Coach to generate one.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const initialAnalytics = {{ analytics_json|safe }};
+    let weightChart = window.FitGeniusApp.buildWeightTrendChart("progressWeightChart", initialAnalytics);
+    let calorieChart = window.FitGeniusApp.buildCalorieBalanceChart("progressCalorieChart", initialAnalytics);
+    let selectedDays = 14;
+
+    document.querySelectorAll(".js-range-btn").forEach((btn) => {
+      btn.addEventListener("click", async function () {
+        document.querySelectorAll(".js-range-btn").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        selectedDays = Number(btn.dataset.days);
+        try {
+          const data = await window.FitGeniusApp.apiFetch(`/api/progress/analytics/?days=${selectedDays}`);
+          document.getElementById("kpi-total-minutes").textContent = `${data.period_summary.total_minutes} min`;
+          document.getElementById("kpi-avg-calories").textContent = `${data.period_summary.avg_calories_consumed} kcal`;
+
+          if (weightChart) {
+            weightChart.data.labels = data.weight_labels;
+            weightChart.data.datasets[0].data = data.weight_values;
+            weightChart.update();
+          }
+          if (calorieChart) {
+            calorieChart.data.labels = data.labels;
+            calorieChart.data.datasets[0].data = data.calories_consumed;
+            calorieChart.data.datasets[1].data = data.calories_burned;
+            calorieChart.update();
+          }
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    });
+
+    document.getElementById("weight-form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const bf = document.getElementById("wr-bf").value;
+      try {
+        await window.FitGeniusApp.apiFetch("/api/progress/weights/", {
+          method: "POST",
+          body: JSON.stringify({
+            weight_kg: Number(document.getElementById("wr-weight").value),
+            body_fat_pct: bf ? Number(bf) : null,
+            notes: document.getElementById("wr-notes").value,
+          }),
+        });
+        window.FitGeniusApp.showToast("Weight record saved and daily calorie targets updated.");
+        window.location.reload();
+      } catch (err) {
+        window.FitGeniusApp.showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("create-report-btn").addEventListener("click", async function () {
+      const btn = this;
+      btn.disabled = true;
+      try {
+        await window.FitGeniusApp.apiFetch("/api/progress/reports/", {
+          method: "POST",
+          body: JSON.stringify({ days: selectedDays }),
+        });
+        window.FitGeniusApp.showToast("Progress report created!");
+        window.location.reload();
+      } catch (err) {
+        window.FitGeniusApp.showToast(err.message, "error");
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelectorAll(".js-delete-weight").forEach((btn) => {
+      btn.addEventListener("click", async function () {
+        try {
+          await window.FitGeniusApp.apiFetch(`/api/progress/weights/${btn.dataset.id}/`, { method: "DELETE" });
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends "coach/base.html" %}
+{% block title %}AI Fitness Coach – FitGenius{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <div>
+    <h2 class="section-title">FitGeniusAgent – AI Fitness Coach</h2>
+    <p class="section-subtitle">Powered by Google ADK &amp; Gemini with live access to your profile, plans, and progress logs.</p>
+  </div>
+</div>
+
+<div class="assistant-layout">
+  <aside class="conversation-sidebar" aria-label="Conversation History">
+    <button id="new-chat-btn" type="button" class="btn btn-primary btn-sm" style="width:100%;">New Conversation</button>
+    <div id="conversation-list" class="conversation-list">
+      {% for conv in conversations %}
+        <div class="conv-item {% if active_conversation and active_conversation.id == conv.id %}is-active{% endif %}" data-conv-id="{{ conv.id }}">
+          <button type="button" class="conv-title js-select-conv" data-conv-id="{{ conv.id }}" style="background:none;border:none;padding:0;text-align:left;flex:1;cursor:pointer;">
+            {{ conv.title }}
+          </button>
+          <button type="button" class="btn btn-danger-ghost js-delete-conv" data-conv-id="{{ conv.id }}" title="Delete conversation" aria-label="Delete conversation">×</button>
+        </div>
+      {% empty %}
+        <div class="meta-line" style="padding:8px;">No conversations yet. Start chatting to create one.</div>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <section class="chat-panel" aria-label="Chat Workspace">
+    <div id="chat-messages" class="chat-messages">
+      {% if active_conversation and active_conversation.messages.exists %}
+        {% for msg in active_conversation.messages.all %}
+          <div class="chat-bubble {% if msg.role == 'user' %}is-user{% else %}is-assistant{% endif %}">
+            <div>{{ msg.content }}</div>
+            {% if msg.tool_calls %}
+              <div class="tool-trace">
+                Actions executed:
+                {% for tc in msg.tool_calls %}
+                  <div>· {{ tc.summary }} ({{ tc.tool }})</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" id="chat-empty-state">
+          <h4>Ask FitGeniusAgent anything about your fitness journey</h4>
+          <p>I can review your profile, generate and save workout or meal plans, log completed workouts or meals, record your weight, and summarize your progress.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="chat-prompts">
+      <button type="button" class="prompt-btn js-prompt-chip">Check my profile and suggest a workout for today</button>
+      <button type="button" class="prompt-btn js-prompt-chip">Generate and save a 4-day workout plan</button>
+      <button type="button" class="prompt-btn js-prompt-chip">Generate and save a 3-day meal plan</button>
+      <button type="button" class="prompt-btn js-prompt-chip">Log 30 minutes of brisk walking (140 kcal)</button>
+      <button type="button" class="prompt-btn js-prompt-chip">Summarize my 7-day progress and save a report</button>
+    </div>
+
+    <form id="assistant-chat-form" class="chat-input-bar">
+      <input
+        id="chat-input"
+        type="text"
+        class="form-control"
+        placeholder="Ask FitGeniusAgent to build a plan, log food/workout, or check your progress..."
+        autocomplete="off"
+        required
+      />
+      <button id="chat-send-btn" type="submit" class="btn btn-primary">Send</button>
+    </form>
+  </section>
+</div>
+
+<div class="safety-notice">
+  Coaching Disclaimer: FitGeniusAgent provides general fitness and nutrition support and is not a medical provider. Seek professional medical guidance for injuries, medical conditions, or clinical nutrition needs.
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    let activeConvId = {{ active_conversation.id|default:"null" }};
+    const messagesEl = document.getElementById("chat-messages");
+    const chatForm = document.getElementById("assistant-chat-form");
+    const chatInput = document.getElementById("chat-input");
+    const sendBtn = document.getElementById("chat-send-btn");
+
+    function scrollToBottom() {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    scrollToBottom();
+
+    function appendMessage(role, content, toolCalls) {
+      const empty = document.getElementById("chat-empty-state");
+      if (empty) empty.remove();
+
+      const bubble = document.createElement("div");
+      bubble.className = `chat-bubble ${role === "user" ? "is-user" : "is-assistant"}`;
+      const textDiv = document.createElement("div");
+      textDiv.textContent = content;
+      bubble.appendChild(textDiv);
+
+      if (Array.isArray(toolCalls) && toolCalls.length > 0) {
+        const trace = document.createElement("div");
+        trace.className = "tool-trace";
+        const heading = document.createElement("div");
+        heading.textContent = "Actions executed:";
+        trace.appendChild(heading);
+        toolCalls.forEach((tc) => {
+          const item = document.createElement("div");
+          item.textContent = `· ${tc.summary} (${tc.tool})`;
+          trace.appendChild(item);
+        });
+        bubble.appendChild(trace);
+      }
+
+      messagesEl.appendChild(bubble);
+      scrollToBottom();
+      return bubble;
+    }
+
+    async function loadConversation(convId) {
+      try {
+        const conv = await window.FitGeniusApp.apiFetch(`/api/assistant/conversations/${convId}/`);
+        activeConvId = conv.id;
+        messagesEl.innerHTML = "";
+        if (!conv.messages || conv.messages.length === 0) {
+          messagesEl.innerHTML = `<div class="empty-state" id="chat-empty-state"><h4>${conv.title}</h4><p>Send a message below to start coaching.</p></div>`;
+        } else {
+          conv.messages.forEach((m) => appendMessage(m.role, m.content, m.tool_calls));
+        }
+        document.querySelectorAll(".conv-item").forEach((el) => {
+          el.classList.toggle("is-active", Number(el.dataset.convId) === conv.id);
+        });
+      } catch (err) {
+        window.FitGeniusApp.showToast(err.message, "error");
+      }
+    }
+
+    async function createConversation() {
+      const conv = await window.FitGeniusApp.apiFetch("/api/assistant/conversations/", {
+        method: "POST",
+        body: JSON.stringify({ title: "New Fitness Coaching Session" }),
+      });
+      return conv;
+    }
+
+    document.getElementById("new-chat-btn").addEventListener("click", async function () {
+      try {
+        await createConversation();
+        window.location.reload();
+      } catch (err) {
+        window.FitGeniusApp.showToast(err.message, "error");
+      }
+    });
+
+    document.querySelectorAll(".js-select-conv").forEach((btn) => {
+      btn.addEventListener("click", () => loadConversation(Number(btn.dataset.convId)));
+    });
+
+    document.querySelectorAll(".js-delete-conv").forEach((btn) => {
+      btn.addEventListener("click", async function (e) {
+        e.stopPropagation();
+        try {
+          await window.FitGeniusApp.apiFetch(`/api/assistant/conversations/${btn.dataset.convId}/`, { method: "DELETE" });
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    });
+
+    document.querySelectorAll(".js-prompt-chip").forEach((chip) => {
+      chip.addEventListener("click", function () {
+        chatInput.value = chip.textContent.trim();
+        chatInput.focus();
+      });
+    });
+
+    chatForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+
+      sendBtn.disabled = true;
+      sendBtn.textContent = "Thinking...";
+      chatInput.value = "";
+
+      try {
+        if (!activeConvId) {
+          const created = await createConversation();
+          activeConvId = created.id;
+        }
+        appendMessage("user", text, []);
+        const pendingBubble = appendMessage("assistant", "FitGeniusAgent is reviewing your data...", []);
+
+        const res = await window.FitGeniusApp.apiFetch(`/api/assistant/conversations/${activeConvId}/chat/`, {
+          method: "POST",
+          body: JSON.stringify({ message: text }),
+        });
+
+        pendingBubble.remove();
+        appendMessage("assistant", res.assistant_message.content, res.tool_calls);
+      } catch (err) {
+        window.FitGeniusApp.showToast(err.message, "error");
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Send";
+      }
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,335 @@
+{% extends "coach/base.html" %}
+{% block title %}Meals & Nutrition – FitGenius{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <div>
+    <h2 class="section-title">Meals &amp; Calorie Tracker</h2>
+    <p class="section-subtitle">
+      Daily Target: <span class="mono-num">{{ profile.daily_calorie_target }} kcal</span> · P: <span class="mono-num">{{ profile.protein_target_g }}g</span> · C: <span class="mono-num">{{ profile.carbs_target_g }}g</span> · F: <span class="mono-num">{{ profile.fat_target_g }}g</span>
+    </p>
+  </div>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Today's Calories</div>
+    <div class="kpi-value mono-num">{{ today_nutrition.calories_consumed }} <span style="font-size:0.9rem;">/ {{ profile.daily_calorie_target }} kcal</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Protein Today</div>
+    <div class="kpi-value mono-num">{{ today_nutrition.protein_g }} <span style="font-size:0.9rem;">/ {{ profile.protein_target_g }} g</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Carbs Today</div>
+    <div class="kpi-value mono-num">{{ today_nutrition.carbs_g }} <span style="font-size:0.9rem;">/ {{ profile.carbs_target_g }} g</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Fat Today</div>
+    <div class="kpi-value mono-num">{{ today_nutrition.fat_g }} <span style="font-size:0.9rem;">/ {{ profile.fat_target_g }} g</span></div>
+  </div>
+</section>
+
+<div class="grid-sidebar-split">
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Generate AI Meal Plan</h3>
+      </div>
+      <form id="generate-meal-form">
+        <div class="form-group">
+          <label for="mp-days" class="form-label">Days to Plan</label>
+          <select id="mp-days" name="days_count" class="form-control">
+            <option value="1">1 Day</option>
+            <option value="3" selected>3 Days</option>
+            <option value="5">5 Days</option>
+            <option value="7">7 Days</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="mp-notes" class="form-label">Meal Notes (optional)</label>
+          <textarea id="mp-notes" name="custom_notes" class="form-control" placeholder="e.g. quick 15-minute breakfasts, budget-friendly ingredients"></textarea>
+        </div>
+        <button id="generate-meal-btn" type="submit" class="btn btn-primary" style="width:100%;">Generate Meal Plan with Gemini</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Log Food Entry</h3>
+      </div>
+      <form id="log-food-form">
+        <div class="form-group">
+          <label for="fl-name" class="form-label">Food / Meal Name</label>
+          <input id="fl-name" name="food_name" type="text" class="form-control" placeholder="e.g. Grilled Chicken Quinoa Bowl" required />
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="fl-type" class="form-label">Meal Type</label>
+            <select id="fl-type" name="meal_type" class="form-control">
+              <option value="breakfast">Breakfast</option>
+              <option value="lunch" selected>Lunch</option>
+              <option value="dinner">Dinner</option>
+              <option value="snack">Snack</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fl-calories" class="form-label">Calories (kcal)</label>
+            <input id="fl-calories" name="calories" type="number" min="0" value="450" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label for="fl-protein" class="form-label">Protein (g)</label>
+            <input id="fl-protein" name="protein_g" type="number" step="0.5" min="0" value="32" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label for="fl-carbs" class="form-label">Carbs (g)</label>
+            <input id="fl-carbs" name="carbs_g" type="number" step="0.5" min="0" value="45" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label for="fl-fat" class="form-label">Fat (g)</label>
+            <input id="fl-fat" name="fat_g" type="number" step="0.5" min="0" value="14" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label for="fl-serving" class="form-label">Serving Size</label>
+            <input id="fl-serving" name="serving_size" type="text" value="1 serving" class="form-control" />
+          </div>
+        </div>
+        <button id="log-food-btn" type="submit" class="btn btn-primary" style="width:100%;">Add Food Log</button>
+      </form>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">{% if active_plan %}{{ active_plan.title }}{% else %}Active Meal Plan{% endif %}</h3>
+        {% if active_plan %}
+          <span class="meta-line mono-num">{{ active_plan.daily_calories }} kcal/day</span>
+        {% endif %}
+      </div>
+
+      {% if active_plan %}
+        {% if active_plan.summary %}
+          <p style="margin-top:0;color:var(--text-secondary);">{{ active_plan.summary }}</p>
+        {% endif %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Meal</th>
+                <th class="text-right">Calories</th>
+                <th class="text-right">P / C / F (g)</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for meal in active_plan.meals.all %}
+                <tr>
+                  <td class="mono-num">Day {{ meal.day_number }} · {{ meal.get_meal_type_display }}</td>
+                  <td>
+                    <div style="font-weight:600;">{{ meal.name }}</div>
+                    {% if meal.description %}<div class="meta-line" style="font-size:0.78rem;">{{ meal.description }}</div>{% endif %}
+                  </td>
+                  <td class="text-right mono-num">{{ meal.calories }} kcal</td>
+                  <td class="text-right mono-num">{{ meal.protein_g|floatformat:0 }} / {{ meal.carbs_g|floatformat:0 }} / {{ meal.fat_g|floatformat:0 }}</td>
+                  <td class="text-right">
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm js-quick-log-meal"
+                      data-meal-id="{{ meal.id }}"
+                      data-name="{{ meal.name }}"
+                      data-type="{{ meal.meal_type }}"
+                      data-calories="{{ meal.calories }}"
+                      data-protein="{{ meal.protein_g }}"
+                      data-carbs="{{ meal.carbs_g }}"
+                      data-fat="{{ meal.fat_g }}"
+                    >
+                      Log Meal
+                    </button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if active_plan.safety_notes %}
+          <div class="safety-notice">{{ active_plan.safety_notes }}</div>
+        {% endif %}
+      {% else %}
+        <div class="empty-state">
+          <h4>No meal plan generated yet</h4>
+          <p>Use the AI Meal Plan generator on the left to create meals matched to your calorie target and dietary preferences.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if meal_plans.count > 1 %}
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Saved Meal Plans</h3>
+        </div>
+        {% for plan in meal_plans %}
+          <div class="list-row">
+            <div>
+              <div style="font-weight:600;">{{ plan.title }}</div>
+              <div class="meta-line mono-num">{{ plan.daily_calories }} kcal · Created {{ plan.created_at|date:"M d, Y" }}</div>
+            </div>
+            {% if plan.is_active %}
+              <span class="meta-line" style="color:var(--accent-primary);font-weight:700;">Active</span>
+            {% else %}
+              <button type="button" class="btn btn-secondary btn-sm js-activate-meal-plan" data-plan-id="{{ plan.id }}">Activate</button>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Food Log History</h3>
+      </div>
+      {% if recent_logs %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Food</th>
+                <th>Meal</th>
+                <th class="text-right">Calories</th>
+                <th class="text-right">P / C / F</th>
+                <th class="text-right">Remove</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in recent_logs %}
+                <tr>
+                  <td class="mono-num">{{ item.logged_date|date:"M d" }}</td>
+                  <td>{{ item.food_name }}</td>
+                  <td>{{ item.get_meal_type_display }}</td>
+                  <td class="text-right mono-num">{{ item.calories }} kcal</td>
+                  <td class="text-right mono-num">{{ item.protein_g|floatformat:0 }} / {{ item.carbs_g|floatformat:0 }} / {{ item.fat_g|floatformat:0 }}</td>
+                  <td class="text-right">
+                    <button type="button" class="btn btn-danger-ghost js-delete-food-log" data-log-id="{{ item.id }}">Delete</button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <h4>No food entries logged yet</h4>
+          <p>Log a meal from your plan or enter a custom food item on the left.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const genForm = document.getElementById("generate-meal-form");
+    const genBtn = document.getElementById("generate-meal-btn");
+    if (genForm) {
+      genForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        genBtn.disabled = true;
+        genBtn.textContent = "Generating Meal Plan...";
+        try {
+          await window.FitGeniusApp.apiFetch("/api/meals/plans/generate/", {
+            method: "POST",
+            body: JSON.stringify({
+              days_count: document.getElementById("mp-days").value,
+              custom_notes: document.getElementById("mp-notes").value,
+            }),
+          });
+          window.FitGeniusApp.showToast("New AI meal plan generated and saved!");
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        } finally {
+          genBtn.disabled = false;
+          genBtn.textContent = "Generate Meal Plan with Gemini";
+        }
+      });
+    }
+
+    const logForm = document.getElementById("log-food-form");
+    if (logForm) {
+      logForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        try {
+          await window.FitGeniusApp.apiFetch("/api/meals/logs/", {
+            method: "POST",
+            body: JSON.stringify({
+              food_name: document.getElementById("fl-name").value,
+              meal_type: document.getElementById("fl-type").value,
+              calories: Number(document.getElementById("fl-calories").value),
+              protein_g: Number(document.getElementById("fl-protein").value || 0),
+              carbs_g: Number(document.getElementById("fl-carbs").value || 0),
+              fat_g: Number(document.getElementById("fl-fat").value || 0),
+              serving_size: document.getElementById("fl-serving").value || "1 serving",
+            }),
+          });
+          window.FitGeniusApp.showToast("Food entry added!");
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    }
+
+    document.querySelectorAll(".js-quick-log-meal").forEach((btn) => {
+      btn.addEventListener("click", async function () {
+        btn.disabled = true;
+        try {
+          await window.FitGeniusApp.apiFetch("/api/meals/logs/", {
+            method: "POST",
+            body: JSON.stringify({
+              meal: Number(btn.dataset.mealId),
+              food_name: btn.dataset.name,
+              meal_type: btn.dataset.type,
+              calories: Number(btn.dataset.calories),
+              protein_g: Number(btn.dataset.protein || 0),
+              carbs_g: Number(btn.dataset.carbs || 0),
+              fat_g: Number(btn.dataset.fat || 0),
+            }),
+          });
+          window.FitGeniusApp.showToast(`Logged ${btn.dataset.name}!`);
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+          btn.disabled = false;
+        }
+      });
+    });
+
+    document.querySelectorAll(".js-activate-meal-plan").forEach((btn) => {
+      btn.addEventListener("click", async function () {
+        try {
+          await window.FitGeniusApp.apiFetch(`/api/meals/plans/${btn.dataset.planId}/activate/`, { method: "POST" });
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    });
+
+    document.querySelectorAll(".js-delete-food-log").forEach((btn) => {
+      btn.addEventListener("click", async function () {
+        try {
+          await window.FitGeniusApp.apiFetch(`/api/meals/logs/${btn.dataset.logId}/`, { method: "DELETE" });
+          window.FitGeniusApp.showToast("Food log removed.");
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

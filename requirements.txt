@@ -1,0 +1,7 @@
+Django>=5.1,<6.0
+djangorestframework>=3.15.2
+mysqlclient>=2.2.4
+python-dotenv>=1.0.1
+google-adk>=1.0.0
+google-genai>=1.0.0
+whitenoise>=6.8.2

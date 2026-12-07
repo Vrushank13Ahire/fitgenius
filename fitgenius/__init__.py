@@ -1,0 +1,1 @@
+# FitGenius Django project package

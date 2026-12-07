@@ -1,0 +1,71 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign In – FitGenius</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("fitgenius_theme");
+          if (saved !== "dark" && saved !== "light") {
+            saved = "dark";
+          }
+          document.documentElement.setAttribute("data-theme", saved);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{% static 'coach/css/styles.css' %}" />
+    <script src="{% static 'coach/js/theme.js' %}" defer></script>
+  </head>
+  <body>
+    <div class="auth-shell">
+      <header class="auth-topbar">
+        <a href="{% url 'login' %}" class="brand-link" style="padding:0;border:none;margin:0;">
+          <span class="brand-mark" aria-hidden="true">FG</span>
+          <span class="brand-name">FitGenius</span>
+        </a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle Light and Dark Mode">
+          <svg data-icon-moon width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg data-icon-sun width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+          <span data-theme-label>Dark Mode</span>
+        </button>
+      </header>
+
+      <main class="auth-container">
+        <div class="auth-card">
+          <h1 class="section-title" style="font-size:1.45rem;">Welcome back</h1>
+          <p class="section-subtitle" style="margin-bottom:20px;">Sign in to your FitGenius personal fitness dashboard.</p>
+
+          {% if error %}
+            <div class="alert alert-error">{{ error }}</div>
+          {% endif %}
+
+          <form method="post" action="{% url 'login' %}">
+            {% csrf_token %}
+            <div class="form-group">
+              <label for="id_identifier" class="form-label">Username or Email</label>
+              <input id="id_identifier" name="identifier" type="text" class="form-control" value="{{ identifier|default:'' }}" required autocomplete="username" />
+            </div>
+
+            <div class="form-group">
+              <label for="id_password" class="form-label">Password</label>
+              <input id="id_password" name="password" type="password" class="form-control" required autocomplete="current-password" />
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;">Sign In</button>
+          </form>
+
+          <p class="meta-line" style="margin-top:18px;justify-content:center;">
+            <span>New to FitGenius?</span>
+            <a href="{% url 'register' %}" style="color:var(--accent-primary);font-weight:600;">Create an account</a>
+          </p>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

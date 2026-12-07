@@ -1,0 +1,347 @@
+{% extends "coach/base.html" %}
+{% block title %}Workouts & Tracker – FitGenius{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <div>
+    <h2 class="section-title">Workout Plans &amp; Tracker</h2>
+    <p class="section-subtitle">Generate personalized AI training splits and record completed exercises.</p>
+  </div>
+</div>
+
+<div class="grid-sidebar-split">
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Generate AI Workout Plan</h3>
+      </div>
+      <form id="generate-workout-form">
+        <div class="form-group">
+          <label for="wp-days" class="form-label">Training Days per Week</label>
+          <select id="wp-days" name="days_per_week" class="form-control">
+            <option value="3">3 Days / Week</option>
+            <option value="4" selected>4 Days / Week</option>
+            <option value="5">5 Days / Week</option>
+            <option value="6">6 Days / Week</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="wp-weeks" class="form-label">Duration (Weeks)</label>
+          <input id="wp-weeks" name="duration_weeks" type="number" min="1" max="16" value="4" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label for="wp-focus" class="form-label">Custom Focus (optional)</label>
+          <textarea id="wp-focus" name="custom_focus" class="form-control" placeholder="e.g. upper body strength, low-impact knee-friendly cardio"></textarea>
+        </div>
+        <button id="generate-workout-btn" type="submit" class="btn btn-primary" style="width:100%;">Generate with Gemini AI</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Log Completed Exercise</h3>
+      </div>
+      <form id="log-workout-form">
+        <div class="form-group">
+          <label for="wl-name" class="form-label">Exercise Name</label>
+          <input id="wl-name" name="exercise_name" type="text" class="form-control" placeholder="e.g. Goblet Squat" required />
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="wl-sets" class="form-label">Sets</label>
+            <input id="wl-sets" name="sets_completed" type="number" min="1" max="50" value="3" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label for="wl-reps" class="form-label">Reps</label>
+            <input id="wl-reps" name="reps_completed" type="text" value="10-12" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label for="wl-weight" class="form-label">Weight (kg, optional)</label>
+            <input id="wl-weight" name="weight_used_kg" type="number" step="0.5" min="0" class="form-control" placeholder="20" />
+          </div>
+          <div class="form-group">
+            <label for="wl-duration" class="form-label">Minutes</label>
+            <input id="wl-duration" name="duration_minutes" type="number" min="1" value="15" class="form-control" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="wl-calories" class="form-label">Calories Burned (kcal)</label>
+          <input id="wl-calories" name="calories_burned" type="number" min="0" value="110" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label for="wl-notes" class="form-label">Notes (optional)</label>
+          <input id="wl-notes" name="notes" type="text" class="form-control" placeholder="Felt strong on final set" />
+        </div>
+        <button id="log-workout-btn" type="submit" class="btn btn-primary" style="width:100%;">Save Workout Log</button>
+      </form>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">{% if active_plan %}{{ active_plan.title }}{% else %}Active Workout Plan{% endif %}</h3>
+        {% if active_plan %}
+          <span class="meta-line mono-num">{{ active_plan.days_per_week }} days/wk · {{ active_plan.duration_weeks }} wks</span>
+        {% endif %}
+      </div>
+
+      {% if active_plan %}
+        <div class="workout-visual-stage">
+          <div>
+            <div style="font-weight:700;font-size:1.08rem;">{{ active_plan.title }}</div>
+            {% if active_plan.summary %}<div class="meta-line" style="margin-top:4px;">{{ active_plan.summary }}</div>{% endif %}
+          </div>
+          <svg width="56" height="56" viewBox="0 0 64 64" fill="none" aria-hidden="true" style="flex-shrink:0;">
+            <circle cx="32" cy="32" r="30" fill="rgba(31,211,154,0.14)" stroke="rgba(31,211,154,0.4)" stroke-width="1.5"/>
+            <path d="M18 32h28M22 24v16M42 24v16M15 27v10M49 27v10" stroke="var(--accent-primary)" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="spec-grid-4">
+          <div class="spec-tile">
+            <div class="spec-tile-label">Schedule</div>
+            <div class="spec-tile-value mono-num">{{ active_plan.days_per_week }} days / week</div>
+          </div>
+          <div class="spec-tile">
+            <div class="spec-tile-label">Program Length</div>
+            <div class="spec-tile-value mono-num">{{ active_plan.duration_weeks }} weeks</div>
+          </div>
+          <div class="spec-tile">
+            <div class="spec-tile-label">Goal</div>
+            <div class="spec-tile-value">{{ active_plan.goal|title }}</div>
+          </div>
+          <div class="spec-tile">
+            <div class="spec-tile-label">Level</div>
+            <div class="spec-tile-value">{{ active_plan.experience_level|title }}</div>
+          </div>
+        </div>
+        {% for day in active_plan.days.all %}
+          <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border-hairline);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;">
+              <strong>Day {{ day.day_number }}: {{ day.day_name }}</strong>
+              <span class="meta-line">{{ day.focus_area }} · {{ day.estimated_duration_min }} min</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Exercise</th>
+                    <th>Muscle</th>
+                    <th class="text-right">Sets × Reps</th>
+                    <th class="text-right">Rest</th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for ex in day.exercises.all %}
+                    <tr>
+                      <td>
+                        <div style="font-weight:600;">{{ ex.name }}</div>
+                        {% if ex.instructions %}<div class="meta-line" style="font-size:0.78rem;">{{ ex.instructions }}</div>{% endif %}
+                      </td>
+                      <td>{{ ex.muscle_group }}</td>
+                      <td class="text-right mono-num">{{ ex.sets }} × {{ ex.reps }}</td>
+                      <td class="text-right mono-num">{{ ex.rest_seconds }}s</td>
+                      <td class="text-right">
+                        <button
+                          type="button"
+                          class="btn btn-secondary btn-sm js-quick-log-exercise"
+                          data-exercise-id="{{ ex.id }}"
+                          data-day-id="{{ day.id }}"
+                          data-name="{{ ex.name }}"
+                          data-sets="{{ ex.sets }}"
+                          data-reps="{{ ex.reps }}"
+                        >
+                          Mark Done
+                        </button>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endfor %}
+        {% if active_plan.safety_notes %}
+          <div class="safety-notice">{{ active_plan.safety_notes }}</div>
+        {% endif %}
+      {% else %}
+        <div class="empty-state">
+          <h4>No workout plan created yet</h4>
+          <p>Use the AI Workout Plan generator on the left to build a plan around your goals and equipment.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if workout_plans.count > 1 %}
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Saved Workout Plans</h3>
+        </div>
+        {% for plan in workout_plans %}
+          <div class="list-row">
+            <div>
+              <div style="font-weight:600;">{{ plan.title }}</div>
+              <div class="meta-line">{{ plan.days_per_week }} days/wk · {{ plan.duration_weeks }} weeks · Created {{ plan.created_at|date:"M d, Y" }}</div>
+            </div>
+            {% if plan.is_active %}
+              <span class="meta-line" style="color:var(--accent-primary);font-weight:700;">Active</span>
+            {% else %}
+              <button type="button" class="btn btn-secondary btn-sm js-activate-workout-plan" data-plan-id="{{ plan.id }}">Activate</button>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Recent Workout Logs</h3>
+      </div>
+      {% if recent_logs %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Exercise</th>
+                <th class="text-right">Sets × Reps</th>
+                <th class="text-right">Weight</th>
+                <th class="text-right">Burned</th>
+                <th class="text-right">Remove</th>
+              </tr>
+            </thead>
+            <tbody id="workout-logs-tbody">
+              {% for log in recent_logs %}
+                <tr data-log-row="{{ log.id }}">
+                  <td class="mono-num">{{ log.logged_date|date:"M d" }}</td>
+                  <td>{{ log.exercise_name }}</td>
+                  <td class="text-right mono-num">{{ log.sets_completed }} × {{ log.reps_completed }}</td>
+                  <td class="text-right mono-num">{% if log.weight_used_kg %}{{ log.weight_used_kg }} kg{% else %}—{% endif %}</td>
+                  <td class="text-right mono-num">{{ log.calories_burned }} kcal</td>
+                  <td class="text-right">
+                    <button type="button" class="btn btn-danger-ghost js-delete-workout-log" data-log-id="{{ log.id }}">Delete</button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <h4>No workouts logged yet</h4>
+          <p>Log an exercise manually or click "Mark Done" on any exercise in your plan.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const genForm = document.getElementById("generate-workout-form");
+    const genBtn = document.getElementById("generate-workout-btn");
+    if (genForm) {
+      genForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        genBtn.disabled = true;
+        genBtn.textContent = "Generating Plan...";
+        try {
+          await window.FitGeniusApp.apiFetch("/api/workouts/plans/generate/", {
+            method: "POST",
+            body: JSON.stringify({
+              days_per_week: document.getElementById("wp-days").value,
+              duration_weeks: document.getElementById("wp-weeks").value,
+              custom_focus: document.getElementById("wp-focus").value,
+            }),
+          });
+          window.FitGeniusApp.showToast("New AI workout plan generated and saved!");
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        } finally {
+          genBtn.disabled = false;
+          genBtn.textContent = "Generate with Gemini AI";
+        }
+      });
+    }
+
+    const logForm = document.getElementById("log-workout-form");
+    if (logForm) {
+      logForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const weightVal = document.getElementById("wl-weight").value;
+        try {
+          await window.FitGeniusApp.apiFetch("/api/workouts/logs/", {
+            method: "POST",
+            body: JSON.stringify({
+              exercise_name: document.getElementById("wl-name").value,
+              sets_completed: Number(document.getElementById("wl-sets").value),
+              reps_completed: document.getElementById("wl-reps").value,
+              weight_used_kg: weightVal ? Number(weightVal) : null,
+              duration_minutes: Number(document.getElementById("wl-duration").value),
+              calories_burned: Number(document.getElementById("wl-calories").value),
+              notes: document.getElementById("wl-notes").value,
+            }),
+          });
+          window.FitGeniusApp.showToast("Workout logged!");
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    }
+
+    document.querySelectorAll(".js-quick-log-exercise").forEach((btn) => {
+      btn.addEventListener("click", async function () {
+        btn.disabled = true;
+        try {
+          await window.FitGeniusApp.apiFetch("/api/workouts/logs/", {
+            method: "POST",
+            body: JSON.stringify({
+              exercise: Number(btn.dataset.exerciseId),
+              workout_day: Number(btn.dataset.dayId),
+              exercise_name: btn.dataset.name,
+              sets_completed: Number(btn.dataset.sets || 3),
+              reps_completed: btn.dataset.reps || "10",
+              duration_minutes: 12,
+              calories_burned: 85,
+            }),
+          });
+          window.FitGeniusApp.showToast(`Logged ${btn.dataset.name}!`);
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+          btn.disabled = false;
+        }
+      });
+    });
+
+    document.querySelectorAll(".js-activate-workout-plan").forEach((btn) => {
+      btn.addEventListener("click", async function () {
+        try {
+          await window.FitGeniusApp.apiFetch(`/api/workouts/plans/${btn.dataset.planId}/activate/`, { method: "POST" });
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    });
+
+    document.querySelectorAll(".js-delete-workout-log").forEach((btn) => {
+      btn.addEventListener("click", async function () {
+        try {
+          await window.FitGeniusApp.apiFetch(`/api/workouts/logs/${btn.dataset.logId}/`, { method: "DELETE" });
+          window.FitGeniusApp.showToast("Workout log removed.");
+          window.location.reload();
+        } catch (err) {
+          window.FitGeniusApp.showToast(err.message, "error");
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,265 @@
+{% extends "coach/base.html" %}
+{% block title %}Dashboard – FitGenius{% endblock %}
+
+{% block content %}
+<section class="hero-banner" aria-label="Daily Readiness Summary">
+  <div class="hero-copy">
+    <div class="hero-kicker">{{ profile.get_fitness_goal_display }} · {{ profile.get_experience_level_display }}</div>
+    <h2 class="hero-title">Good day, {{ request.user.get_display_name }}</h2>
+    <p class="hero-subtitle">
+      You have logged <span class="mono-num">{{ analytics.today.calories_consumed }}</span> of your <span class="mono-num">{{ profile.daily_calorie_target }} kcal</span> daily target and burned <span class="mono-num">{{ analytics.today.calories_burned }} kcal</span> today.
+    </p>
+    <div class="hero-actions">
+      <a href="{% url 'progress' %}" class="btn btn-primary btn-sm">View Progress</a>
+      <a href="{% url 'workouts' %}" class="btn btn-secondary btn-sm">Start Workout</a>
+    </div>
+  </div>
+
+  <div class="hero-ring-panel">
+    <svg class="ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+      <circle class="ring-track" cx="40" cy="40" r="32"></circle>
+      <circle
+        class="ring-fill"
+        cx="40"
+        cy="40"
+        r="32"
+        stroke-dasharray="201.06"
+        stroke-dashoffset="calc(201.06 - (201.06 * {{ calorie_pct }}) / 100)"
+      ></circle>
+    </svg>
+    <div>
+      <div class="mono-num" style="font-size:1.45rem;font-weight:800;color:#ffffff;">{{ calorie_pct }}%</div>
+      <div style="font-size:0.78rem;color:var(--bg-hero-muted);">Daily Calorie Goal</div>
+      <div class="mono-num" style="font-size:0.78rem;color:var(--bg-hero-muted);margin-top:2px;">BMI {{ profile.bmi }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="quick-actions-row" aria-label="Quick Actions">
+  <a href="{% url 'workouts' %}" class="quick-action-tile">
+    <span class="quick-icon-circle" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M6 4v16"/><path d="M18 4v16"/><path d="M3 8v8"/><path d="M21 8v8"/></svg>
+    </span>
+    <div>
+      <div class="quick-action-label">Workouts</div>
+      <div class="quick-action-sub">Log sets &amp; plans</div>
+    </div>
+  </a>
+
+  <a href="{% url 'meals' %}" class="quick-action-tile">
+    <span class="quick-icon-circle" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+    </span>
+    <div>
+      <div class="quick-action-label">Nutrition</div>
+      <div class="quick-action-sub">Track food &amp; kcal</div>
+    </div>
+  </a>
+
+  <a href="{% url 'progress' %}" class="quick-action-tile">
+    <span class="quick-icon-circle" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+    </span>
+    <div>
+      <div class="quick-action-label">Progress</div>
+      <div class="quick-action-sub">Weight &amp; reports</div>
+    </div>
+  </a>
+
+  <a href="{% url 'assistant' %}" class="quick-action-tile">
+    <span class="quick-icon-circle" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </span>
+    <div>
+      <div class="quick-action-label">AI Coach</div>
+      <div class="quick-action-sub">Ask FitGeniusAgent</div>
+    </div>
+  </a>
+</section>
+
+<section class="kpi-grid" aria-label="Daily Fitness Metrics">
+  <div class="kpi-card">
+    <div class="kpi-label">Calories Consumed Today</div>
+    <div class="kpi-value mono-num">{{ analytics.today.calories_consumed }} / {{ profile.daily_calorie_target }} <span style="font-size:0.88rem;font-weight:500;">kcal</span></div>
+    <div class="progress-bar-track" aria-hidden="true">
+      <div class="progress-bar-fill" style="width: {{ calorie_pct }}%;"></div>
+    </div>
+    <div class="kpi-meta mono-num">P: {{ analytics.today.protein_g }}g · C: {{ analytics.today.carbs_g }}g · F: {{ analytics.today.fat_g }}g</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Today's Workout Burn</div>
+    <div class="kpi-value mono-num">{{ analytics.today.calories_burned }} <span style="font-size:0.88rem;font-weight:500;">kcal</span></div>
+    <div class="kpi-meta mono-num">{{ analytics.today.workout_minutes }} min active · {{ analytics.today.workouts_count }} exercises logged</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Current Weight</div>
+    <div class="kpi-value mono-num">{{ analytics.period_summary.latest_weight_kg|default:profile.weight_kg }} <span style="font-size:0.88rem;font-weight:500;">kg</span></div>
+    <div class="kpi-meta mono-num">
+      {% if profile.target_weight_kg %}Target: {{ profile.target_weight_kg }} kg · {% endif %}
+      7d change: {% if analytics.period_summary.weight_change_kg > 0 %}+{% endif %}{{ analytics.period_summary.weight_change_kg }} kg
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">7-Day Activity</div>
+    <div class="kpi-value mono-num">{{ analytics.period_summary.workouts_completed }} <span style="font-size:0.88rem;font-weight:500;">exercises</span></div>
+    <div class="kpi-meta mono-num">{{ analytics.period_summary.total_minutes }} min · {{ analytics.period_summary.total_burned }} kcal burned</div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Weekly Workout Activity</h3>
+      <span class="meta-line">Last 7 days</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="dashboardActivityChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Calorie Intake vs. Burn</h3>
+      <span class="meta-line">Last 7 days</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="dashboardCalorieChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Today's Workout Plan</h3>
+      <a href="{% url 'workouts' %}" class="btn btn-secondary btn-sm">Open Workouts</a>
+    </div>
+    {% if active_workout and today_workout_day %}
+      <div class="workout-visual-stage">
+        <div>
+          <div style="font-weight:700;font-size:1.05rem;">{{ active_workout.title }}</div>
+          <div class="meta-line">{{ today_workout_day.day_name }} · {{ today_workout_day.focus_area }}</div>
+        </div>
+        <svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true" style="flex-shrink:0;">
+          <circle cx="32" cy="32" r="30" fill="rgba(31,211,154,0.14)" stroke="rgba(31,211,154,0.4)" stroke-width="1.5"/>
+          <path d="M18 32h28M22 24v16M42 24v16M15 27v10M49 27v10" stroke="var(--accent-primary)" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <div class="spec-grid-4">
+        <div class="spec-tile">
+          <div class="spec-tile-label">Duration</div>
+          <div class="spec-tile-value mono-num">{{ today_workout_day.estimated_duration_min }} min</div>
+        </div>
+        <div class="spec-tile">
+          <div class="spec-tile-label">Exercises</div>
+          <div class="spec-tile-value mono-num">{{ today_workout_day.exercises.count }} movements</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Exercise</th>
+              <th class="text-right">Sets × Reps</th>
+              <th class="text-right">Rest</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ex in today_workout_day.exercises.all %}
+              <tr>
+                <td>{{ ex.name }}</td>
+                <td class="text-right mono-num">{{ ex.sets }} × {{ ex.reps }}</td>
+                <td class="text-right mono-num">{{ ex.rest_seconds }}s</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h4>No active workout plan yet</h4>
+        <p>Generate a personalized AI workout routine tailored to your goals and equipment.</p>
+        <a href="{% url 'workouts' %}" class="btn btn-primary btn-sm">Generate Workout Plan</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Today's Meal Plan</h3>
+      <a href="{% url 'meals' %}" class="btn btn-secondary btn-sm">Open Meals</a>
+    </div>
+    {% if active_meal and day_one_meals %}
+      <div class="workout-visual-stage">
+        <div>
+          <div style="font-weight:700;font-size:1.05rem;">{{ active_meal.title }}</div>
+          <div class="meta-line">{{ active_meal.dietary_preference|title }} nutrition schedule</div>
+        </div>
+        <svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true" style="flex-shrink:0;">
+          <circle cx="32" cy="32" r="30" fill="rgba(31,211,154,0.14)" stroke="rgba(31,211,154,0.4)" stroke-width="1.5"/>
+          <path d="M23 19v12a4 4 0 0 0 8 0V19M27 19v26M41 19c3 4 3 10 0 14v12" stroke="var(--accent-primary)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="spec-grid-4">
+        <div class="spec-tile">
+          <div class="spec-tile-label">Daily Target</div>
+          <div class="spec-tile-value mono-num">{{ active_meal.daily_calories }} kcal</div>
+        </div>
+        <div class="spec-tile">
+          <div class="spec-tile-label">Macro Split</div>
+          <div class="spec-tile-value mono-num">P {{ active_meal.protein_g }}g · C {{ active_meal.carbs_g }}g · F {{ active_meal.fat_g }}g</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Meal</th>
+              <th>Type</th>
+              <th class="text-right">Calories</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for meal in day_one_meals %}
+              <tr>
+                <td>{{ meal.name }}</td>
+                <td>{{ meal.get_meal_type_display }}</td>
+                <td class="text-right mono-num">{{ meal.calories }} kcal</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h4>No active meal plan yet</h4>
+        <p>Create an AI-tailored nutrition plan aligned with your calorie target and dietary preferences.</p>
+        <a href="{% url 'meals' %}" class="btn btn-primary btn-sm">Generate Meal Plan</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<div class="safety-notice">
+  Fitness Disclaimer: FitGenius coaching recommendations, workout plans, and calorie targets are designed for general wellness support and are not medical advice. Stop exercising immediately if you feel pain or dizziness.
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const analytics = {{ analytics_json|safe }};
+    if (window.FitGeniusApp) {
+      window.FitGeniusApp.buildWeeklyActivityChart("dashboardActivityChart", analytics);
+      window.FitGeniusApp.buildCalorieBalanceChart("dashboardCalorieChart", analytics);
+    }
+  });
+</script>
+{% endblock %}
